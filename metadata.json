@@ -1,0 +1,7 @@
+{
+  "name": "Faculty Attendance Tracker",
+  "description": "A mobile-first application for recording attendance and absence for lectures at the Faculty of Computers and Information, Suez University. It features distinct roles for supervisors, professors, and students with specific privileges for each.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
