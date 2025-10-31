@@ -1,6 +1,7 @@
 
 
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useCallback } from 'react';
 import { Supervisor, Student, Role, AnyUser, Schedule, Course, StudentGroup, AttendanceRecord, RegistrationRequest } from '../types';
 import { Dashboard, ManageCourses } from '../components/Dashboard';
 import { Card } from '../components/common/Card';
@@ -15,14 +16,18 @@ const ManageRegistrationRequests: React.FC = () => {
     const { addNotification } = useNotification();
     const [requests, setRequests] = useState<RegistrationRequest[]>([]);
 
-    useEffect(() => {
-        loadRequests();
-    }, []);
-
-    const loadRequests = () => {
+    const loadRequests = useCallback(() => {
         const allRequests = storageService.get<RegistrationRequest[]>('registration_requests', []);
         setRequests(allRequests.filter(r => r.status === 'pending'));
-    };
+    }, []);
+    
+    useEffect(() => {
+        loadRequests();
+        window.addEventListener('storage_updated', loadRequests);
+        return () => {
+            window.removeEventListener('storage_updated', loadRequests);
+        };
+    }, [loadRequests]);
 
     const handleApprove = async (request: RegistrationRequest) => {
         const password = Math.random().toString(36).slice(-8);
@@ -51,7 +56,6 @@ const ManageRegistrationRequests: React.FC = () => {
         storageService.set('registration_requests', updatedRequests);
 
         addNotification(`Student ${request.name} approved. Temp password: ${password}`, 'success');
-        loadRequests();
     };
 
     const handleReject = (request: RegistrationRequest) => {
@@ -60,7 +64,6 @@ const ManageRegistrationRequests: React.FC = () => {
         storageService.set('registration_requests', updatedRequests);
         
         addNotification(`Request for ${request.name} rejected.`, 'info');
-        loadRequests();
     };
 
     return (
@@ -103,10 +106,18 @@ const ManageRegistrationRequests: React.FC = () => {
 const ManageStudents: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
 
-  useEffect(() => {
+  const loadStudents = useCallback(() => {
     const allUsers = storageService.get<AnyUser[]>('users', []);
     setStudents(allUsers.filter(u => u.role === Role.STUDENT) as Student[]);
   }, []);
+
+  useEffect(() => {
+    loadStudents();
+    window.addEventListener('storage_updated', loadStudents);
+    return () => {
+        window.removeEventListener('storage_updated', loadStudents);
+    };
+  }, [loadStudents]);
 
   return (
     <Card>
@@ -134,15 +145,20 @@ const ManageStudentFingerprints: React.FC = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
 
-    useEffect(() => {
-        loadStudents();
-    }, []);
-
-    const loadStudents = () => {
+    const loadStudents = useCallback(() => {
         const allUsers = storageService.get<AnyUser[]>('users', []);
         const studentUsers = allUsers.filter(user => user.role === Role.STUDENT) as Student[];
         setStudents(studentUsers);
-    };
+    }, []);
+
+    useEffect(() => {
+        loadStudents();
+        window.addEventListener('storage_updated', loadStudents);
+        return () => {
+            window.removeEventListener('storage_updated', loadStudents);
+        };
+    }, [loadStudents]);
+
 
     const handleBulkUpdate = (enable: boolean) => {
         if (selectedStudentIds.length === 0) return;
@@ -157,8 +173,6 @@ const ManageStudentFingerprints: React.FC = () => {
         });
 
         storageService.set('users', updatedUsers);
-        
-        loadStudents(); 
         
         addNotification(
             `${selectedStudentIds.length} student(s) updated. Fingerprint registration is now ${enable ? 'ENABLED' : 'DISABLED'}.`,
@@ -184,8 +198,6 @@ const ManageStudentFingerprints: React.FC = () => {
         });
 
         storageService.set('users', updatedUsers);
-        
-        loadStudents(); 
         
         if (studentName) {
             addNotification(
@@ -308,7 +320,7 @@ const ViewAttendanceReports: React.FC<{ supervisorId: string }> = ({ supervisorI
     const [filterGroupId, setFilterGroupId] = useState('');
     const [filterStudentId, setFilterStudentId] = useState('');
     
-    useEffect(() => {
+    const loadData = useCallback(() => {
         const allUsers = storageService.get<AnyUser[]>('users', []);
         setStudents(allUsers.filter(u => u.role === Role.STUDENT) as Student[]);
 
@@ -327,8 +339,15 @@ const ViewAttendanceReports: React.FC<{ supervisorId: string }> = ({ supervisorI
         const allAttendance = storageService.get<AttendanceRecord[]>('attendance', []);
         const myAttendance = allAttendance.filter(rec => myScheduleIds.includes(rec.scheduleId));
         setAllMyAttendance(myAttendance);
-        setFilteredAttendance(myAttendance);
     }, [supervisorId]);
+
+    useEffect(() => {
+        loadData();
+        window.addEventListener('storage_updated', loadData);
+        return () => {
+            window.removeEventListener('storage_updated', loadData);
+        };
+    }, [loadData]);
     
     useEffect(() => {
         let filtered = allMyAttendance;

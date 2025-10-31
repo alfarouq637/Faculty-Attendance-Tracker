@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Professor, Student, AttendanceRecord, AnyUser, Role, Schedule, Course } from '../types';
 import { Dashboard } from '../components/Dashboard';
 import { Card } from '../components/common/Card';
@@ -14,7 +14,7 @@ const ViewAttendanceReports: React.FC<{ user: Professor }> = ({ user }) => {
     const [courses, setCourses] = useState<Course[]>([]);
     const [schedules, setSchedules] = useState<Schedule[]>([]);
 
-    useEffect(() => {
+    const loadData = useCallback(() => {
         const allUsers = storageService.get<AnyUser[]>('users', []);
         setStudents(allUsers.filter(u => u.role === Role.STUDENT) as Student[]);
         
@@ -31,8 +31,15 @@ const ViewAttendanceReports: React.FC<{ user: Professor }> = ({ user }) => {
         const allAttendance = storageService.get<AttendanceRecord[]>('attendance', []);
         const myAttendance = allAttendance.filter(rec => myScheduleIds.includes(rec.scheduleId));
         setAttendance(myAttendance);
-
     }, [user.id]);
+
+    useEffect(() => {
+        loadData();
+        window.addEventListener('storage_updated', loadData);
+        return () => {
+            window.removeEventListener('storage_updated', loadData);
+        };
+    }, [loadData]);
 
     const getStudentName = (studentId: string) => {
         return students.find(s => s.id === studentId)?.name || 'Unknown';

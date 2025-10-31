@@ -65,6 +65,11 @@ export const useStudentDashboardData = (studentId: string) => {
 
     useEffect(() => {
         fetchData();
+        
+        window.addEventListener('storage_updated', fetchData);
+        return () => {
+            window.removeEventListener('storage_updated', fetchData);
+        };
     }, [fetchData]);
 
     return { ...data, refetch: fetchData };

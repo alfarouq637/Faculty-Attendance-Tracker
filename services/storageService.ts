@@ -12,6 +12,7 @@ const get = <T,>(key: string, defaultValue: T): T => {
 const set = <T,>(key: string, value: T): void => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    window.dispatchEvent(new CustomEvent('storage_updated', { detail: { key } }));
   } catch (error) {
     console.error(`Error setting item ${key} in localStorage`, error);
   }

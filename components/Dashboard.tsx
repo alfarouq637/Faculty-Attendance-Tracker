@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useCallback } from 'react';
 import { AuthContext } from '../App';
 import { UniversityLogo, LogoutIcon, UserCircleIcon } from './icons';
 import { AnyUser, Course, Professor, Role, Student, StudentGroup, Supervisor, Schedule, Admin } from '../types';
@@ -74,16 +74,20 @@ export const ManageCourses: React.FC = () => {
     const [courseName, setCourseName] = useState('');
     const [selectedProfessorId, setSelectedProfessorId] = useState('');
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const loadData = () => {
+    const loadData = useCallback(() => {
         setCourses(storageService.get<Course[]>('courses', []));
         const allUsers = storageService.get<AnyUser[]>('users', []);
         const profs = allUsers.filter(user => user.role === Role.PROFESSOR) as Professor[];
         setProfessors(profs);
-    };
+    }, []);
+
+    useEffect(() => {
+        loadData();
+        window.addEventListener('storage_updated', loadData);
+        return () => {
+            window.removeEventListener('storage_updated', loadData);
+        };
+    }, [loadData]);
 
     const handleOpenModal = (course: Course | null = null) => {
         setEditingCourse(course);
@@ -123,7 +127,6 @@ export const ManageCourses: React.FC = () => {
             };
             updatedCourses = [...courses, newCourse];
         }
-        setCourses(updatedCourses);
         storageService.set('courses', updatedCourses);
         addNotification(`Course "${courseName}" saved successfully.`, 'success');
         handleCloseModal();
@@ -131,8 +134,8 @@ export const ManageCourses: React.FC = () => {
 
     const handleDeleteCourse = (courseId: string) => {
         if (window.confirm('Are you sure you want to delete this course?')) {
-            const updatedCourses = courses.filter(c => c.id !== courseId);
-            setCourses(updatedCourses);
+            const currentCourses = storageService.get<Course[]>('courses', []);
+            const updatedCourses = currentCourses.filter(c => c.id !== courseId);
             storageService.set('courses', updatedCourses);
             addNotification('Course deleted.', 'success');
         }
@@ -217,16 +220,20 @@ export const ManageStudentGroups: React.FC = () => {
     const [groupName, setGroupName] = useState('');
     const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const loadData = () => {
+    const loadData = useCallback(() => {
         setGroups(storageService.get<StudentGroup[]>('student_groups', []));
         const allUsers = storageService.get<AnyUser[]>('users', []);
         const studentUsers = allUsers.filter(user => user.role === Role.STUDENT) as Student[];
         setStudents(studentUsers);
-    };
+    }, []);
+
+    useEffect(() => {
+        loadData();
+        window.addEventListener('storage_updated', loadData);
+        return () => {
+            window.removeEventListener('storage_updated', loadData);
+        };
+    }, [loadData]);
 
     const handleOpenModal = (group: StudentGroup | null = null) => {
         setEditingGroup(group);
@@ -261,9 +268,10 @@ export const ManageStudentGroups: React.FC = () => {
             return;
         }
 
+        const currentGroups = storageService.get<StudentGroup[]>('student_groups', []);
         let updatedGroups;
         if (editingGroup) {
-            updatedGroups = groups.map(g =>
+            updatedGroups = currentGroups.map(g =>
                 g.id === editingGroup.id ? { ...g, name: groupName, studentIds: selectedStudentIds } : g
             );
         } else {
@@ -272,9 +280,8 @@ export const ManageStudentGroups: React.FC = () => {
                 name: groupName,
                 studentIds: selectedStudentIds,
             };
-            updatedGroups = [...groups, newGroup];
+            updatedGroups = [...currentGroups, newGroup];
         }
-        setGroups(updatedGroups);
         storageService.set('student_groups', updatedGroups);
         addNotification(`Group "${groupName}" saved.`, 'success');
         handleCloseModal();
@@ -282,8 +289,8 @@ export const ManageStudentGroups: React.FC = () => {
 
     const handleDeleteGroup = (groupId: string) => {
         if (window.confirm('Are you sure you want to delete this group? This action cannot be undone.')) {
-            const updatedGroups = groups.filter(g => g.id !== groupId);
-            setGroups(updatedGroups);
+            const currentGroups = storageService.get<StudentGroup[]>('student_groups', []);
+            const updatedGroups = currentGroups.filter(g => g.id !== groupId);
             storageService.set('student_groups', updatedGroups);
             addNotification('Group deleted.', 'success');
         }
@@ -374,12 +381,18 @@ export const ManageStaff: React.FC = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     
-    useEffect(() => { loadStaff(); }, []);
-
-    const loadStaff = () => {
+    const loadStaff = useCallback(() => {
         const users = storageService.get<AnyUser[]>('users', []);
         setStaff(users.filter(u => u.role === Role.SUPERVISOR || u.role === Role.PROFESSOR) as (Supervisor | Professor)[]);
-    };
+    }, []);
+
+    useEffect(() => { 
+        loadStaff(); 
+        window.addEventListener('storage_updated', loadStaff);
+        return () => {
+            window.removeEventListener('storage_updated', loadStaff);
+        };
+    }, [loadStaff]);
 
     const resetForm = () => {
         setRole(Role.SUPERVISOR);
@@ -455,7 +468,6 @@ export const ManageStaff: React.FC = () => {
             storageService.set('users', [...users, newUser]);
         }
         addNotification(`Staff member ${name} saved successfully.`, 'success');
-        loadStaff();
         handleCloseModal();
     };
 
@@ -464,7 +476,6 @@ export const ManageStaff: React.FC = () => {
             const users = storageService.get<AnyUser[]>('users', []);
             const updatedUsers = users.filter(u => u.id !== userId);
             storageService.set('users', updatedUsers);
-            loadStaff();
             addNotification('Staff member deleted.', 'success');
         }
     };
@@ -547,16 +558,22 @@ export const ManageSchedules: React.FC = () => {
     const [endTime, setEndTime] = useState('');
     const [supervisorIds, setSupervisorIds] = useState<string[]>([]);
     
-    useEffect(() => { loadData(); }, []);
-
-    const loadData = () => {
+    const loadData = useCallback(() => {
         setSchedules(storageService.get<Schedule[]>('schedules', []));
         setCourses(storageService.get<Course[]>('courses', []));
         setGroups(storageService.get<StudentGroup[]>('student_groups', []));
         const users = storageService.get<AnyUser[]>('users', []);
         setSupervisors(users.filter(u => u.role === Role.SUPERVISOR) as Supervisor[]);
         setProfessors(users.filter(u => u.role === Role.PROFESSOR) as Professor[]);
-    };
+    }, []);
+
+    useEffect(() => { 
+        loadData(); 
+        window.addEventListener('storage_updated', loadData);
+        return () => {
+            window.removeEventListener('storage_updated', loadData);
+        };
+    }, [loadData]);
     
     const resetForm = () => {
         setCourseId(''); setGroupId(''); setDay('Monday');
@@ -589,17 +606,17 @@ export const ManageSchedules: React.FC = () => {
             addNotification('Please fill all schedule fields.', 'error');
             return;
         }
+        const currentSchedules = storageService.get<Schedule[]>('schedules', []);
         let updatedSchedules;
         if (editingSchedule) {
-            updatedSchedules = schedules.map(s => s.id === editingSchedule.id ? { ...s, courseId, groupId, day, startTime, endTime, supervisorIds } : s);
+            updatedSchedules = currentSchedules.map(s => s.id === editingSchedule.id ? { ...s, courseId, groupId, day, startTime, endTime, supervisorIds } : s);
         } else {
             const newSchedule: Schedule = {
                 id: `schedule-${Date.now()}`,
                 courseId, groupId, day, startTime, endTime, supervisorIds
             };
-            updatedSchedules = [...schedules, newSchedule];
+            updatedSchedules = [...currentSchedules, newSchedule];
         }
-        setSchedules(updatedSchedules);
         storageService.set('schedules', updatedSchedules);
         addNotification('Schedule saved successfully.', 'success');
         handleCloseModal();
@@ -607,8 +624,8 @@ export const ManageSchedules: React.FC = () => {
     
     const handleDeleteSchedule = (id: string) => {
         if(window.confirm('Are you sure you want to delete this schedule?')) {
-            const updated = schedules.filter(s => s.id !== id);
-            setSchedules(updated);
+            const currentSchedules = storageService.get<Schedule[]>('schedules', []);
+            const updated = currentSchedules.filter(s => s.id !== id);
             storageService.set('schedules', updated);
             addNotification('Schedule deleted.', 'success');
         }
